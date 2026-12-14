@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+data/raw/*
+data/processed/*.csv
+models/*
+reports/*
+!.gitkeep
+
+# Runtime / local datasets
+data/streaming/*.db
+ims_cache/
+*.sqlite
+*.sqlite3
+.streamlit/
