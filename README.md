@@ -1,104 +1,105 @@
 # Digital Twin for Predictive Maintenance
-
-Combined repository for **Phase 1 (Review 2: temporal learning + real-time streaming + feedback control)** and **Phase 2 (Review 3: explainability + domain adaptation + edge benchmarking)**.
-
-The two original repositories are now one Python project. Their implementations remain separated into packages so that similarly named modules and dependencies do not collide.
-
-## What is included
-
-### Phase 1 — `src/review2/`
-- Vibration feature engineering, RMS-based proxy labelling and synthetic run generation.
-- LSTM sequence model and comparison experiments (LSTM, GRU, 1D-CNN, Transformer and LSTM autoencoder).
-- MQTT stream simulator, ingestion service with missing-message handling, and fixed/adaptive feedback controller.
-- Streaming dashboard.
-
-### Phase 2 — `src/review3/`
-- Source-to-target domain adaptation using CORAL and MMD.
-- Gradient Boosting / Random Forest experiments.
-- SHAP global and local explanations.
-- Inference and memory benchmarking.
-- FastAPI prediction endpoint.
-- Streamlit research dashboard (`app.py`).
-
-**Research integrity:** the bundled demo data are synthetic. Synthetic scores are software-pipeline checks, not evidence of real industrial performance. Do not claim remaining useful life (RUL) prediction: the current objective is binary normal/degrading classification. Use consistently labelled NASA IMS / FEMTO-ST features and split by run or bearing for final evaluation.
-
----
-
-## 1. Setup (Windows PowerShell)
-
-Python 3.10 or 3.11 is recommended. Python 3.11 is a safe choice for the scientific / PyTorch stack.
-
+ 
+A digital twin that monitors bearing vibration data, detects degradation and feeds decisions back to a simulated machine. It also studies how well the model transfers across operating conditions, why it makes each prediction and how fast it runs.
+ 
+## Features
+ 
+**Monitoring and control** (`src/review2/`)
+- Vibration feature engineering, RMS-based proxy labelling and synthetic run generation
+- LSTM degradation detector, compared against GRU, 1D-CNN, Transformer and LSTM autoencoder models
+- MQTT telemetry streaming with missing-message handling
+- Fixed and adaptive feedback controllers
+- Live streaming dashboard
+ 
+**Transfer and explainability** (`src/review3/`)
+- Source-to-target domain adaptation using CORAL and MMD
+- Gradient Boosting and Random Forest models
+- Global and local SHAP explanations
+- Inference time and memory benchmarks
+- FastAPI prediction service and Streamlit research dashboard
+ 
+The two parts share the same nine vibration features but have separate training pipelines. The domain adaptation models do not use the LSTM or the streaming database.
+ 
+## Getting Started
+ 
+### Prerequisites
+ 
+- Python 3.10 or 3.11
+- [Eclipse Mosquitto](https://mosquitto.org/) (only for the streaming demo)
+ 
+### Installation
+ 
+Run these from the repository root.
+ 
+Windows (PowerShell):
+ 
 ```powershell
-# Open PowerShell in the repository root
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
-
-If PowerShell blocks activation, run this once in that terminal:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
-
+ 
 macOS / Linux:
-
+ 
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
-
-## 2. Phase 2 — create data and run the domain-adaptation experiment
-
-From the repository root, with the virtual environment active:
-
-```powershell
+ 
+## Usage
+ 
+### Domain adaptation and explainability
+ 
+Generate the demo data and train the models:
+ 
+```bash
 python -m scripts.prepare_demo
 python -m src.review3.train
 ```
-
-This generates `data/processed/demo_features.csv`, trains the baseline and CORAL-adapted models, and writes:
-- `models/baseline.joblib`
-- `models/coral_model.joblib`
-- `reports/experiment_results.json`
-
-Run the full Phase 2 pipeline (training, SHAP explanations and benchmark):
-
-```powershell
+ 
+| Output | Description |
+|---|---|
+| `data/processed/demo_features.csv` | Demo feature set |
+| `models/baseline.joblib` | Baseline model |
+| `models/coral_model.joblib` | CORAL-adapted model |
+| `reports/experiment_results.json` | Experiment metrics |
+ 
+To run training, SHAP explanations and benchmarking in one step (SHAP can take a while):
+ 
+```bash
 python -m scripts.run_all
 ```
-
-SHAP can take some time. If you only need the dashboard, run the data + training steps above first.
-
-## 3. Phase 2 — launch the dashboard
-
-```powershell
+ 
+Explanations and benchmarks can also be run separately:
+ 
+```bash
+python -m src.review3.explain
+python -m src.review3.benchmark
+```
+ 
+### Research dashboard
+ 
+```bash
 streamlit run app.py
 ```
-
-Open the local URL printed by Streamlit (normally `http://localhost:8501`).
-
-The dashboard displays demo telemetry, domain experiment metrics, SHAP images and benchmark results. It creates synthetic demo data automatically if the CSV is missing.
-
-## 4. Phase 2 — launch the prediction API
-
-Train the Phase 2 model first:
-
-```powershell
-python -m scripts.prepare_demo
-python -m src.review3.train
+ 
+Opens at `http://localhost:8501` by default and shows telemetry, domain adaptation metrics, SHAP plots and benchmark results. Demo data is created automatically if the CSV is missing.
+ 
+### Prediction API
+ 
+After training the models:
+ 
+```bash
 uvicorn src.review3.api:app --reload
 ```
-
-Then open `http://127.0.0.1:8000/docs`.
-
-Example request body for `POST /predict`:
-
+ 
+Interactive docs are at `http://127.0.0.1:8000/docs`.
+ 
+Example body for `POST /predict`:
+ 
 ```json
 {
   "machine_id": "bearing_01",
@@ -115,110 +116,93 @@ Example request body for `POST /predict`:
   }
 }
 ```
-
-## 5. Phase 1 — train the LSTM sequence model
-
-```powershell
+ 
+### LSTM training
+ 
+```bash
 python -m src.review2.run_lstm_experiment
 ```
-
-This uses generated synthetic bearing runs and saves model weights, normalization statistics, held-out data and metrics under `artifacts/review2/`.
-
-## 6. Phase 1 — run the live MQTT + feedback demo
-
-The streaming demonstration requires a **local MQTT broker**. Install Eclipse Mosquitto and ensure it is running and listening on port `1883`.
-
-In one PowerShell terminal, start Mosquitto (the command depends on your installation; if it is on PATH):
-
-```powershell
+ 
+Trains on synthetic bearing runs and saves the weights, normalization statistics, held-out data and metrics to `artifacts/review2/`.
+ 
+### Streaming and feedback demo
+ 
+Train the LSTM first, then use three terminals with the virtual environment active.
+ 
+```bash
+# Terminal 1: MQTT broker on port 1883
 mosquitto -v
-```
-
-Keep that terminal open. In a second terminal, activate the same virtual environment, navigate to the repository root, then run:
-
-```powershell
+ 
+# Terminal 2: simulator, ingestion and feedback controller
 python -m src.review2.run_streaming_demo
-```
-
-The demo reads the Phase 1 model artifacts created in step 5. It writes the SQLite database to `data/streaming/digital_twin.db` and the comparison summary to `artifacts/review2/streaming_demo_results.json`.
-
-Launch its dashboard in another terminal:
-
-```powershell
+ 
+# Terminal 3: live dashboard
 streamlit run src/review2/dashboard.py
 ```
-
-If Mosquitto is not installed or running, the streaming demo will not connect. The model training and Phase 2 workflow do not require MQTT.
-
-## 7. Optional — compare five deep-learning models (Phase 1)
-
-This is a longer experiment. Start with one seed and fewer epochs to verify your environment:
-
-```powershell
+ 
+Telemetry is stored in `data/streaming/digital_twin.db` and the controller comparison in `artifacts/review2/streaming_demo_results.json`.
+ 
+### Model comparison
+ 
+A quick run to check the setup:
+ 
+```bash
 python -m src.review2.run_dl_comparison --seeds 1 --epochs 3
 ```
-
-For a longer synthetic comparison:
-
-```powershell
+ 
+The full comparison on synthetic data:
+ 
+```bash
 python -m src.review2.run_dl_comparison
 ```
-
-For real IMS data, pass the directory structure expected by `src/review2/ims_loader.py`:
-
+ 
+On NASA IMS data (see `src/review2/ims_loader.py` for the expected directory layout):
+ 
 ```powershell
 python -m src.review2.run_dl_comparison --data-dir "D:\datasets\IMS" --holdout all
 ```
-
-## 8. Optional — benchmark / explanation commands (Phase 2)
-
-```powershell
-python -m src.review3.explain
-python -m src.review3.benchmark
-```
-
-## 9. Tests and troubleshooting
-
-Run the included tests:
-
-```powershell
+ 
+## Testing
+ 
+```bash
 python -m pytest -q
 ```
-
-Common issues:
-- **`ModuleNotFoundError`**: run commands from the repository root and use `python -m ...` exactly as shown. Do not run package files by double-clicking them.
-- **PyTorch installation issue**: use Python 3.10/3.11 and install the appropriate PyTorch build for your OS from the official PyTorch installation selector.
-- **PowerShell cannot activate venv**: use the `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` command above.
-- **MQTT connection refused**: confirm Mosquitto is running on `localhost:1883`; MQTT is only needed for Phase 1 streaming.
-- **No streaming DB/dashboard data**: run LSTM training, then the MQTT streaming demo, then start the Review 2 dashboard.
-- **Real-data claims**: generated demo data and proxy labels are not verified physical fault labels. Document the source, label method, and run-level split.
-
-## Repository structure
-
+ 
+## Project Structure
+ 
 ```text
 Digital-Twin-Combined/
-├── app.py                         # Phase 2 Streamlit dashboard
+├── app.py               # Research dashboard
 ├── requirements.txt
-├── README.md
 ├── data/
 │   ├── raw/
 │   ├── processed/
 │   └── streaming/
-├── artifacts/review2/             # Phase 1 model + experiment artifacts
-├── models/                        # Phase 2 trained models (generated)
-├── reports/                       # Phase 2 reports / SHAP figures (generated)
-├── results/review2/               # Existing Phase 1 comparison results
-├── scripts/
-│   ├── prepare_demo.py
-│   └── run_all.py
+├── artifacts/review2/   # LSTM model and experiment artifacts
+├── models/              # Domain adaptation models (generated)
+├── reports/             # Reports and SHAP figures (generated)
+├── results/review2/     # Model comparison results
+├── scripts/             # Demo data and pipeline runners
 ├── src/
-│   ├── review2/                    # Phase 1 implementation
-│   └── review3/                    # Phase 2 implementation
+│   ├── review2/         # Monitoring, streaming and control
+│   └── review3/         # Adaptation, explainability and API
 └── tests/
 ```
-
-## How the two phases fit together
-
-1. **Phase 1** focuses on time-series degradation detection, live telemetry ingestion, missing-message handling and a feedback controller.
-2. **Phase 2** focuses on whether a model transfers across operating domains, why it makes predictions, and whether inference is practical on a host machine.
-3. Both phases use a common nine-feature bearing-vibration vocabulary, but they are separate experiments and currently have separate training pipelines. Combining the repositories does **not** automatically mean Phase 2 is consuming Phase 1's trained LSTM or streaming database. The README commands make each phase runnable and reproducible independently.
+ 
+## Limitations
+ 
+- The bundled demo data is synthetic. Scores on it verify the pipeline and do not indicate industrial performance.
+- Labels are RMS-based proxies, not verified physical fault labels.
+- The task is binary classification (normal or degrading). Remaining useful life is not predicted.
+- Final evaluation should use consistently labelled NASA IMS or FEMTO-ST data, split by run or bearing.
+ 
+## Troubleshooting
+ 
+| Problem | Fix |
+|---|---|
+| `ModuleNotFoundError` | Run from the repository root using `python -m ...` |
+| PowerShell blocks activation | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, then activate again |
+| PyTorch fails to install | Use Python 3.10 or 3.11 and the build listed for your OS on pytorch.org |
+| MQTT connection refused | Check that Mosquitto is running on `localhost:1883` |
+| Streaming dashboard is empty | Train the LSTM, run the streaming demo, then open the dashboard |
+ 
